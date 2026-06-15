@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Region A — Patient Opportunity Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f7f4; --surface: #ffffff; --surface2: #f2f1ee;
+    --border: rgba(0,0,0,0.08); --border-md: rgba(0,0,0,0.14);
+    --text: #1a1917; --text2: #5c5b58; --text3: #99978f;
+    --blue: #185FA5; --blue-light: #E6F1FB;
+    --orange-mid: #D85A30; --orange: #993C1D; --orange-light: #FAECE7;
+    --teal: #0F6E56; --teal-light: #E1F5EE; --teal-mid: #1D9E75;
+    --amber: #854F0B; --amber-light: #FAEEDA;
+    --purple: #534AB7; --purple-light: #EEEDFE;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  header { background: var(--surface); border-bottom: 0.5px solid var(--border-md); padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .logo { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+  .logo span { color: var(--blue); }
+  .subtitle { font-size: 12px; color: var(--text3); }
+  .header-left { display: flex; align-items: baseline; gap: 1rem; }
+  .badge-header { font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--blue-light); color: var(--blue); font-weight: 500; }
+  main { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+  .section-label { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text3); margin-bottom: 0.75rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 2rem; }
+  .metric-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
+  .metric-card .label { font-size: 11px; color: var(--text3); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-card .value { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+  .metric-card .sub { font-size: 11px; color: var(--text3); margin-top: 5px; }
+  .metric-card.accent-orange .value { color: var(--orange-mid); }
+  .metric-card.accent-teal .value { color: var(--teal-mid); }
+  .metric-card.accent-blue .value { color: var(--blue); }
+  .tabs { display: flex; gap: 2px; background: var(--surface2); border-radius: var(--radius); padding: 3px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .tab { padding: 7px 16px; font-size: 13px; font-weight: 500; border: none; background: none; color: var(--text2); border-radius: calc(var(--radius) - 3px); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .tab:hover { background: rgba(0,0,0,0.04); }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .view { display: none; }
+  .view.active { display: block; }
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 1rem; }
+  .legend { display: flex; gap: 18px; margin-bottom: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .filter-row { display: flex; gap: 8px; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+  .filter-row label { font-size: 12px; color: var(--text3); }
+  select { font-size: 13px; padding: 6px 12px; border-radius: var(--radius-sm); background: var(--surface2); color: var(--text); border: 0.5px solid var(--border-md); cursor: pointer; outline: none; }
+  select:focus { border-color: var(--blue); }
+  .chart-wrap { position: relative; width: 100%; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .insight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  .insight-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .insight-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .insight-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+  .insight-row:last-child { border-bottom: none; }
+  .insight-row .key { color: var(--text2); max-width: 60%; }
+  .insight-row .val { font-weight: 600; color: var(--text); }
+  .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill-orange { background: var(--orange-light); color: var(--orange); }
+  .pill-teal { background: var(--teal-light); color: var(--teal); }
+  .pill-blue { background: var(--blue-light); color: var(--blue); }
+  .pill-amber { background: var(--amber-light); color: var(--amber); }
+  .pill-purple { background: var(--purple-light); color: var(--purple); }
+  footer { text-align: center; color: var(--text3); font-size: 11px; padding: 2rem; border-top: 0.5px solid var(--border); margin-top: 2rem; }
+  @media (max-width: 700px) {
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .two-col, .insight-grid { grid-template-columns: 1fr; }
+    main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <div class="logo">Region <span>A</span> Claims</div>
+    <div class="subtitle">Patient opportunity analysis · 2022–2025</div>
+  </div>
+  <div class="badge-header">Confidential — Interview Prep</div>
+</header>
+
+<main>
+  <div class="section-label">Summary metrics</div>
+  <div class="metric-grid" id="metrics"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('territory')">By territory</button>
+    <button class="tab" onclick="showTab('state')">By state</button>
+    <button class="tab" onclick="showTab('hcp')">Top HCPs</button>
+    <button class="tab" onclick="showTab('parent')">Parent accounts</button>
+    <button class="tab" onclick="showTab('child')">Child accounts</button>
+    <button class="tab" onclick="showTab('opportunity')">Opportunity analysis</button>
+  </div>
+
+  <!-- TERRITORY -->
+  <div class="view active" id="view-territory">
+    <div class="card">
+      <div class="card-title">Patient volume by territory — Drug A (Kimmtrak) vs. untreated</div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Drug A (Kimmtrak)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Untreated opportunity</div>
+      </div>
+      <div class="chart-wrap" style="height:300px"><canvas id="chartTerritory" role="img" aria-label="Stacked bar chart of Drug A vs untreated patients by territory"></canvas></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Drug A conversion rate by territory</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chartConversionTerritory" role="img" aria-label="Bar chart of Drug A conversion rate by territory"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Patient share by territory</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chartTerritoryPie" role="img" aria-label="Doughnut chart of patient share by territory"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATE -->
+  <div class="view" id="view-state">
+    <div class="card">
+      <div class="filter-row">
+        <label>Show:</label>
+        <select id="stateFilter" onchange="updateStateChart()">
+          <option value="top15">Top 15 states by total patients</option>
+          <option value="all">All states</option>
+          <option value="drugA">States with Drug A patients only</option>
+          <option value="opportunity">Top 15 by untreated opportunity</option>
+        </select>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#378ADD"></span>Total patients</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Drug A (Kimmtrak)</div>
+      </div>
+      <div class="chart-wrap" id="stateWrap" style="height:400px"><canvas id="chartState" role="img" aria-label="Horizontal bar chart of patient counts by state"></canvas></div>
+    </div>
+  </div>
+
+  <!-- HCP -->
+  <div class="view" id="view-hcp">
+    <div class="card">
+      <div class="filter-row">
+        <label>Sort by:</label>
+        <select id="hcpFilter" onchange="updateHCPChart()">
+          <option value="total">Total patients (volume)</option>
+          <option value="drugA">Drug A patients (competitive exposure)</option>
+          <option value="untreated">Untreated patients (white space)</option>
+        </select>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Drug A (Kimmtrak)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Untreated</div>
+      </div>
+      <div class="chart-wrap" style="height:600px"><canvas id="chartHCP" role="img" aria-label="Horizontal bar chart of top 20 HCPs by patient counts"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PARENT ACCOUNTS -->
+  <div class="view" id="view-parent">
+    <div class="card">
+      <div class="card-title">Top parent accounts — patient volume and Drug A exposure</div>
+      <div class="filter-row">
+        <label>Sort by:</label>
+        <select id="parentFilter" onchange="updateParentChart()">
+          <option value="total">Total patients</option>
+          <option value="drugA">Drug A patients</option>
+          <option value="untreated">Untreated opportunity</option>
+          <option value="hcps">Number of HCPs</option>
+        </select>
+        <label style="margin-left:8px">Show top:</label>
+        <select id="parentCount" onchange="updateParentChart()">
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="40">40</option>
+        </select>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#534AB7"></span>Drug A (Kimmtrak)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Untreated</div>
+      </div>
+      <div class="chart-wrap" id="parentWrap" style="height:520px"><canvas id="chartParent" role="img" aria-label="Horizontal bar chart of top parent accounts by patient counts"></canvas></div>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-title">Highest Drug A penetration (top accounts)</div>
+        <div id="parentDrugAInsight"></div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-title">Largest untreated pools (top accounts)</div>
+        <div id="parentUntreatedInsight"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHILD ACCOUNTS -->
+  <div class="view" id="view-child">
+    <div class="card">
+      <div class="card-title">Top child accounts — patient volume and Drug A exposure</div>
+      <div class="filter-row">
+        <label>Sort by:</label>
+        <select id="childFilter" onchange="updateChildChart()">
+          <option value="total">Total patients</option>
+          <option value="drugA">Drug A patients</option>
+          <option value="untreated">Untreated opportunity</option>
+          <option value="hcps">Number of HCPs</option>
+        </select>
+        <label style="margin-left:8px">Show top:</label>
+        <select id="childCount" onchange="updateChildChart()">
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="40">40</option>
+        </select>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#0F6E56"></span>Drug A (Kimmtrak)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Untreated</div>
+      </div>
+      <div class="chart-wrap" id="childWrap" style="height:520px"><canvas id="chartChild" role="img" aria-label="Horizontal bar chart of top child accounts by patient counts"></canvas></div>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-title">Highest Drug A penetration rate</div>
+        <div id="childDrugAInsight"></div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-title">Largest untreated white space</div>
+        <div id="childUntreatedInsight"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPPORTUNITY -->
+  <div class="view" id="view-opportunity">
+    <div class="insight-grid" id="insightGrid"></div>
+    <div class="card">
+      <div class="card-title">Drug A conversion rate by territory — strategic classification</div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:1rem;">Red = Kimmtrak entrenched (differentiate). Amber = moderate. Green = white space (grow).</p>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>High competition (&gt;10%)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#EF9F27"></span>Moderate (&gt;5%)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>White space (≤5%)</div>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="chartConversion" role="img" aria-label="Bar chart of Drug A conversion rate by territory"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <div class="card-title">Strategic considerations</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.5rem">
+        <div>
+          <p style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px">Where to prioritize</p>
+          <ul style="font-size:13px;color:var(--text2);padding-left:1.2rem;line-height:2">
+            <li>Territory 6 has highest untreated volume — largest addressable opportunity</li>
+            <li>Territory 3 has highest Drug A HCP density — differentiation messaging critical</li>
+            <li>Parent Account 173 / Child Account 369 is the highest Drug A concentration account</li>
+            <li>Parent Account 160 / Child Account 258 is the highest volume account overall</li>
+          </ul>
+        </div>
+        <div>
+          <p style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px">HCP targeting strategy</p>
+          <ul style="font-size:13px;color:var(--text2);padding-left:1.2rem;line-height:2">
+            <li>Tier 1: Large parent accounts with high HCP counts — one win unlocks many prescribers</li>
+            <li>Tier 2: Child accounts with Drug A + additional untreated patients</li>
+            <li>Tier 3: High-volume child accounts with zero Drug A — pure white space</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>Region A Claims Data 2022–2025 · Prepared for interview discussion · Confidential</footer>
+
+<script>
+const allData = [
+  {name:"Name 337",territory:"Territory 3",state:"VV",total:19,drugA:7,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 338",territory:"Territory 3",state:"VV",total:16,drugA:7,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 931",territory:"Territory 6",state:"TT",total:10,drugA:6,child:"Child Account 347",parent:"Parent Account 166"},
+  {name:"Name 375",territory:"Territory 6",state:"TT",total:26,drugA:5,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 788",territory:"Territory 6",state:"TT",total:15,drugA:5,child:"Child Account 333",parent:"Parent Account 16"},
+  {name:"Name 989",territory:"Territory 2",state:"JJ",total:17,drugA:4,child:"Child Account 228",parent:"Parent Account 116"},
+  {name:"Name 992",territory:"Territory 2",state:"JJ",total:8,drugA:4,child:"Child Account 228",parent:"Parent Account 116"},
+  {name:"Name 371",territory:"Territory 6",state:"NN",total:9,drugA:4,child:"Child Account 265",parent:"Parent Account 130"},
+  {name:"Name 450",territory:"Territory 1",state:"FF",total:5,drugA:3,child:"Child Account 120",parent:"Parent Account 71"},
+  {name:"Name 990",territory:"Territory 2",state:"JJ",total:15,drugA:3,child:"Child Account 228",parent:"Parent Account 116"},
+  {name:"Name 991",territory:"Territory 2",state:"JJ",total:10,drugA:3,child:"Child Account 228",parent:"Parent Account 116"},
+  {name:"Name 339",territory:"Territory 3",state:"VV",total:5,drugA:3,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 340",territory:"Territory 3",state:"VV",total:4,drugA:3,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 342",territory:"Territory 3",state:"VV",total:3,drugA:3,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 945",territory:"Territory 5",state:"DD",total:6,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 946",territory:"Territory 5",state:"DD",total:5,drugA:2,child:"Child Account 44",parent:"Parent Account 28"},
+  {name:"Name 947",territory:"Territory 5",state:"DD",total:3,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 949",territory:"Territory 5",state:"DD",total:3,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 950",territory:"Territory 5",state:"DD",total:3,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 951",territory:"Territory 5",state:"DD",total:3,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 952",territory:"Territory 5",state:"DD",total:3,drugA:2,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 428",territory:"Territory 3",state:"EE",total:5,drugA:2,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 697",territory:"Territory 3",state:"EE",total:5,drugA:2,child:"Child Account 79",parent:"Parent Account 49"},
+  {name:"Name 845",territory:"Territory 1",state:"PP",total:3,drugA:2,child:"Child Account 295",parent:"Parent Account 145"},
+  {name:"Name 846",territory:"Territory 1",state:"PP",total:2,drugA:2,child:"Child Account 296",parent:"Parent Account 145"},
+  {name:"Name 903",territory:"Territory 1",state:"PP",total:3,drugA:2,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 906",territory:"Territory 1",state:"PP",total:2,drugA:2,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 376",territory:"Territory 6",state:"TT",total:20,drugA:2,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 377",territory:"Territory 6",state:"TT",total:13,drugA:2,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 345",territory:"Territory 3",state:"VV",total:2,drugA:2,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 219",territory:"Territory 4",state:"BB",total:5,drugA:1,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 222",territory:"Territory 4",state:"BB",total:4,drugA:1,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 224",territory:"Territory 4",state:"BB",total:4,drugA:1,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 5",territory:"Territory 6",state:"CC",total:2,drugA:1,child:"Child Account 23",parent:"Parent Account 14"},
+  {name:"Name 369",territory:"Territory 5",state:"DD",total:2,drugA:1,child:"Child Account 28",parent:"Parent Account 19"},
+  {name:"Name 388",territory:"Territory 5",state:"DD",total:2,drugA:1,child:"Child Account 29",parent:"Parent Account 20"},
+  {name:"Name 891",territory:"Territory 5",state:"DD",total:1,drugA:1,child:"Child Account 36",parent:"Parent Account 26"},
+  {name:"Name 948",territory:"Territory 5",state:"DD",total:3,drugA:1,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 955",territory:"Territory 5",state:"DD",total:2,drugA:1,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 961",territory:"Territory 5",state:"DD",total:1,drugA:1,child:"Child Account 43",parent:"Parent Account 28"},
+  {name:"Name 962",territory:"Territory 5",state:"DD",total:1,drugA:1,child:"Child Account 45",parent:"Parent Account 28"},
+  {name:"Name 416",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 64",parent:"Parent Account 42"},
+  {name:"Name 417",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 65",parent:"Parent Account 43"},
+  {name:"Name 430",territory:"Territory 3",state:"EE",total:4,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 432",territory:"Territory 3",state:"EE",total:3,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 433",territory:"Territory 3",state:"EE",total:3,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 434",territory:"Territory 3",state:"EE",total:2,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 436",territory:"Territory 3",state:"EE",total:2,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 437",territory:"Territory 3",state:"EE",total:2,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 440",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 444",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 445",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 446",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 447",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 68",parent:"Parent Account 45"},
+  {name:"Name 631",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 71",parent:"Parent Account 48"},
+  {name:"Name 760",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 90",parent:"Parent Account 57"},
+  {name:"Name 761",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 90",parent:"Parent Account 57"},
+  {name:"Name 861",territory:"Territory 3",state:"EE",total:1,drugA:1,child:"Child Account 96",parent:"Parent Account 59"},
+  {name:"Name 65",territory:"Territory 1",state:"FF",total:1,drugA:1,child:"Child Account 105",parent:"Parent Account 63"},
+  {name:"Name 460",territory:"Territory 1",state:"FF",total:1,drugA:1,child:"Child Account 120",parent:"Parent Account 71"},
+  {name:"Name 601",territory:"Territory 3",state:"FF",total:3,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 602",territory:"Territory 3",state:"FF",total:3,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 603",territory:"Territory 3",state:"FF",total:2,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 605",territory:"Territory 3",state:"FF",total:2,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 606",territory:"Territory 3",state:"FF",total:2,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 607",territory:"Territory 3",state:"FF",total:1,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 608",territory:"Territory 3",state:"FF",total:1,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 609",territory:"Territory 3",state:"FF",total:1,drugA:1,child:"Child Account 132",parent:"Parent Account 76"},
+  {name:"Name 712",territory:"Territory 3",state:"FF",total:1,drugA:1,child:"Child Account 134",parent:"Parent Account 78"},
+  {name:"Name 868",territory:"Territory 5",state:"GG",total:10,drugA:1,child:"Child Account 148",parent:"Parent Account 88"},
+  {name:"Name 475",territory:"Territory 1",state:"HH",total:2,drugA:1,child:"Child Account 166",parent:"Parent Account 94"},
+  {name:"Name 282",territory:"Territory 2",state:"JJ",total:2,drugA:1,child:"Child Account 187",parent:"Parent Account 104"},
+  {name:"Name 293",territory:"Territory 2",state:"JJ",total:1,drugA:1,child:"Child Account 187",parent:"Parent Account 104"},
+  {name:"Name 818",territory:"Territory 2",state:"JJ",total:8,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 819",territory:"Territory 2",state:"JJ",total:5,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 821",territory:"Territory 2",state:"JJ",total:3,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 824",territory:"Territory 2",state:"JJ",total:2,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 826",territory:"Territory 2",state:"JJ",total:1,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 838",territory:"Territory 2",state:"JJ",total:1,drugA:1,child:"Child Account 220",parent:"Parent Account 115"},
+  {name:"Name 1013",territory:"Territory 2",state:"JJ",total:1,drugA:1,child:"Child Account 228",parent:"Parent Account 116"},
+  {name:"Name 143",territory:"Territory 4",state:"LL",total:3,drugA:1,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 151",territory:"Territory 4",state:"LL",total:2,drugA:1,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 164",territory:"Territory 4",state:"LL",total:1,drugA:1,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 1065",territory:"Territory 6",state:"MM",total:3,drugA:1,child:"Child Account 258",parent:"Parent Account 127"},
+  {name:"Name 1066",territory:"Territory 6",state:"MM",total:2,drugA:1,child:"Child Account 258",parent:"Parent Account 127"},
+  {name:"Name 54",territory:"Territory 6",state:"NN",total:3,drugA:1,child:"Child Account 259",parent:"Parent Account 4"},
+  {name:"Name 55",territory:"Territory 6",state:"NN",total:2,drugA:1,child:"Child Account 259",parent:"Parent Account 4"},
+  {name:"Name 56",territory:"Territory 6",state:"NN",total:2,drugA:1,child:"Child Account 259",parent:"Parent Account 4"},
+  {name:"Name 63",territory:"Territory 6",state:"NN",total:1,drugA:1,child:"Child Account 259",parent:"Parent Account 4"},
+  {name:"Name 327",territory:"Territory 5",state:"OO",total:2,drugA:1,child:"Child Account 29",parent:"Parent Account 132"},
+  {name:"Name 389",territory:"Territory 5",state:"OO",total:2,drugA:1,child:"Child Account 29",parent:"Parent Account 20"},
+  {name:"Name 588",territory:"Territory 5",state:"OO",total:3,drugA:1,child:"Child Account 34",parent:"Parent Account 24"},
+  {name:"Name 589",territory:"Territory 5",state:"OO",total:2,drugA:1,child:"Child Account 34",parent:"Parent Account 24"},
+  {name:"Name 590",territory:"Territory 5",state:"OO",total:1,drugA:1,child:"Child Account 34",parent:"Parent Account 24"},
+  {name:"Name 181",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 273",parent:"Parent Account 137"},
+  {name:"Name 849",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 296",parent:"Parent Account 145"},
+  {name:"Name 851",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 295",parent:"Parent Account 145"},
+  {name:"Name 907",territory:"Territory 1",state:"PP",total:2,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 908",territory:"Territory 1",state:"PP",total:2,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 909",territory:"Territory 1",state:"PP",total:2,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 912",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 913",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 302",parent:"Parent Account 148"},
+  {name:"Name 915",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 916",territory:"Territory 1",state:"PP",total:1,drugA:1,child:"Child Account 301",parent:"Parent Account 148"},
+  {name:"Name 672",territory:"Territory 4",state:"QQ",total:2,drugA:1,child:"Child Account 304",parent:"Parent Account 150"},
+  {name:"Name 379",territory:"Territory 6",state:"TT",total:9,drugA:1,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 380",territory:"Territory 6",state:"TT",total:8,drugA:1,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 527",territory:"Territory 6",state:"TT",total:16,drugA:1,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 528",territory:"Territory 6",state:"TT",total:12,drugA:1,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 530",territory:"Territory 6",state:"TT",total:8,drugA:1,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 539",territory:"Territory 6",state:"TT",total:4,drugA:1,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 545",territory:"Territory 6",state:"TT",total:1,drugA:1,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 725",territory:"Territory 6",state:"TT",total:2,drugA:1,child:"Child Account 326",parent:"Parent Account 162"},
+  {name:"Name 791",territory:"Territory 6",state:"TT",total:2,drugA:1,child:"Child Account 333",parent:"Parent Account 16"},
+  {name:"Name 932",territory:"Territory 6",state:"TT",total:4,drugA:1,child:"Child Account 347",parent:"Parent Account 166"},
+  {name:"Name 1072",territory:"Territory 6",state:"TT",total:3,drugA:1,child:"Child Account 258",parent:"Parent Account 127"},
+  {name:"Name 14",territory:"Territory 3",state:"VV",total:1,drugA:1,child:"Child Account 359",parent:"Parent Account 14"},
+  {name:"Name 18",territory:"Territory 5",state:"VV",total:2,drugA:1,child:"Child Account 362",parent:"Parent Account 14"},
+  {name:"Name 343",territory:"Territory 3",state:"VV",total:2,drugA:1,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 351",territory:"Territory 3",state:"VV",total:1,drugA:1,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 352",territory:"Territory 3",state:"VV",total:1,drugA:1,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 353",territory:"Territory 3",state:"VV",total:1,drugA:1,child:"Child Account 369",parent:"Parent Account 173"},
+  {name:"Name 766",territory:"Territory 5",state:"VV",total:2,drugA:1,child:"Child Account 379",parent:"Parent Account 126"},
+  {name:"Name 767",territory:"Territory 5",state:"VV",total:1,drugA:1,child:"Child Account 380",parent:"Parent Account 126"},
+  {name:"Name 243",territory:"Territory 6",state:"AA",total:4,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 244",territory:"Territory 6",state:"AA",total:4,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 245",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 246",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 247",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 3",parent:"Parent Account 2"},
+  {name:"Name 248",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 249",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 250",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 251",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 252",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 3",parent:"Parent Account 2"},
+  {name:"Name 253",territory:"Territory 6",state:"AA",total:3,drugA:0,child:"Child Account 2",parent:"Parent Account 2"},
+  {name:"Name 216",territory:"Territory 4",state:"BB",total:6,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 217",territory:"Territory 4",state:"BB",total:5,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 218",territory:"Territory 4",state:"BB",total:5,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 220",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 221",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 223",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 225",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 226",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 227",territory:"Territory 4",state:"BB",total:4,drugA:0,child:"Child Account 13",parent:"Parent Account 7"},
+  {name:"Name 402",territory:"Territory 4",state:"BB",total:3,drugA:0,child:"Child Account 16",parent:"Parent Account 9"},
+  {name:"Name 403",territory:"Territory 4",state:"BB",total:3,drugA:0,child:"Child Account 16",parent:"Parent Account 9"},
+  {name:"Name 404",territory:"Territory 4",state:"BB",total:3,drugA:0,child:"Child Account 16",parent:"Parent Account 9"},
+  {name:"Name 405",territory:"Territory 4",state:"BB",total:3,drugA:0,child:"Child Account 16",parent:"Parent Account 9"},
+  {name:"Name 406",territory:"Territory 4",state:"BB",total:3,drugA:0,child:"Child Account 16",parent:"Parent Account 9"},
+  {name:"Name 553",territory:"Territory 2",state:"JJ",total:7,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 554",territory:"Territory 2",state:"JJ",total:7,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 555",territory:"Territory 2",state:"JJ",total:5,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 556",territory:"Territory 2",state:"JJ",total:5,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 557",territory:"Territory 2",state:"JJ",total:4,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 558",territory:"Territory 2",state:"JJ",total:4,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 559",territory:"Territory 2",state:"JJ",total:4,drugA:0,child:"Child Account 206",parent:"Parent Account 108"},
+  {name:"Name 390",territory:"Territory 2",state:"JJ",total:4,drugA:0,child:"Child Account 193",parent:"Parent Account 106"},
+  {name:"Name 193",territory:"Territory 2",state:"JJ",total:4,drugA:0,child:"Child Account 182",parent:"Parent Account 102"},
+  {name:"Name 747",territory:"Territory 4",state:"LL",total:8,drugA:0,child:"Child Account 253",parent:"Parent Account 125"},
+  {name:"Name 139",territory:"Territory 4",state:"LL",total:6,drugA:0,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 140",territory:"Territory 4",state:"LL",total:5,drugA:0,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 141",territory:"Territory 4",state:"LL",total:5,drugA:0,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 142",territory:"Territory 4",state:"LL",total:4,drugA:0,child:"Child Account 236",parent:"Parent Account 31"},
+  {name:"Name 571",territory:"Territory 4",state:"LL",total:4,drugA:0,child:"Child Account 248",parent:"Parent Account 120"},
+  {name:"Name 378",territory:"Territory 6",state:"TT",total:10,drugA:0,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 529",territory:"Territory 6",state:"TT",total:11,drugA:0,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 531",territory:"Territory 6",state:"TT",total:8,drugA:0,child:"Child Account 258",parent:"Parent Account 160"},
+  {name:"Name 1070",territory:"Territory 6",state:"TT",total:11,drugA:0,child:"Child Account 258",parent:"Parent Account 127"},
+  {name:"Name 1046",territory:"Territory 6",state:"TT",total:8,drugA:0,child:"Child Account 348",parent:"Parent Account 167"},
+  {name:"Name 1047",territory:"Territory 6",state:"TT",total:6,drugA:0,child:"Child Account 348",parent:"Parent Account 167"},
+  {name:"Name 381",territory:"Territory 6",state:"TT",total:6,drugA:0,child:"Child Account 323",parent:"Parent Account 84"},
+  {name:"Name 857",territory:"Territory 3",state:"EE",total:10,drugA:0,child:"Child Account 93",parent:"Parent Account 59"},
+  {name:"Name 616",territory:"Territory 3",state:"EE",total:6,drugA:0,child:"Child Account 71",parent:"Parent Account 48"},
+  {name:"Name 869",territory:"Territory 5",state:"GG",total:9,drugA:0,child:"Child Account 148",parent:"Parent Account 88"},
+  {name:"Name 854",territory:"Territory 5",state:"OO",total:8,drugA:0,child:"Child Account 270",parent:"Parent Account 135"},
+  {name:"Name 667",territory:"Territory 4",state:"QQ",total:6,drugA:0,child:"Child Account 304",parent:"Parent Account 150"},
+  {name:"Name 657",territory:"Territory 1",state:"HH",total:7,drugA:0,child:"Child Account 171",parent:"Parent Account 97"},
+  {name:"Name 1020",territory:"Territory 1",state:"HH",total:6,drugA:0,child:"Child Account 178",parent:"Parent Account 101"},
+  {name:"Name 1030",territory:"Territory 5",state:"VV",total:6,drugA:0,child:"Child Account 386",parent:"Parent Account 61"}
+];
+
+const stateMap={}, terrMap={}, parentMap={}, childMap={};
+allData.forEach(r => {
+  if(!stateMap[r.state]) stateMap[r.state]={total:0,drugA:0};
+  stateMap[r.state].total+=r.total; stateMap[r.state].drugA+=r.drugA;
+  if(!terrMap[r.territory]) terrMap[r.territory]={total:0,drugA:0};
+  terrMap[r.territory].total+=r.total; terrMap[r.territory].drugA+=r.drugA;
+  if(r.parent){
+    if(!parentMap[r.parent]) parentMap[r.parent]={total:0,drugA:0,hcps:0};
+    parentMap[r.parent].total+=r.total; parentMap[r.parent].drugA+=r.drugA; parentMap[r.parent].hcps+=1;
+  }
+  if(r.child){
+    const key=r.child+'||'+r.parent;
+    if(!childMap[key]) childMap[key]={name:r.child,parent:r.parent,total:0,drugA:0,hcps:0};
+    childMap[key].total+=r.total; childMap[key].drugA+=r.drugA; childMap[key].hcps+=1;
+  }
+});
+
+// Supplement from full dataset aggregation
+const extraParent=[
+  {name:"Parent Account 160",total:117,drugA:5,hcps:23},{name:"Parent Account 84",total:105,drugA:11,hcps:14},
+  {name:"Parent Account 116",total:86,drugA:15,hcps:31},{name:"Parent Account 31",total:79,drugA:3,hcps:45},
+  {name:"Parent Account 173",total:69,drugA:29,hcps:22},{name:"Parent Account 48",total:68,drugA:1,hcps:41},
+  {name:"Parent Account 7",total:65,drugA:3,hcps:17},{name:"Parent Account 28",total:65,drugA:18,hcps:37},
+  {name:"Parent Account 16",total:59,drugA:6,hcps:29},{name:"Parent Account 4",total:55,drugA:4,hcps:35},
+  {name:"Parent Account 108",total:54,drugA:0,hcps:18},{name:"Parent Account 2",total:53,drugA:0,hcps:24},
+  {name:"Parent Account 45",total:45,drugA:13,hcps:22},{name:"Parent Account 115",total:45,drugA:6,hcps:25},
+  {name:"Parent Account 88",total:36,drugA:1,hcps:16},{name:"Parent Account 14",total:32,drugA:3,hcps:17},
+  {name:"Parent Account 150",total:31,drugA:1,hcps:14},{name:"Parent Account 167",total:29,drugA:0,hcps:13},
+  {name:"Parent Account 61",total:29,drugA:0,hcps:19},{name:"Parent Account 9",total:27,drugA:0,hcps:14},
+  {name:"Parent Account 59",total:26,drugA:1,hcps:11},{name:"Parent Account 148",total:26,drugA:11,hcps:17},
+  {name:"Parent Account 127",total:25,drugA:3,hcps:8},{name:"Parent Account 71",total:25,drugA:4,hcps:16},
+  {name:"Parent Account 166",total:25,drugA:7,hcps:11},{name:"Parent Account 104",total:25,drugA:2,hcps:17},
+  {name:"Parent Account 64",total:25,drugA:0,hcps:23},{name:"Parent Account 76",total:20,drugA:8,hcps:10},
+  {name:"Parent Account 24",total:19,drugA:3,hcps:9},{name:"Parent Account 10",total:18,drugA:0,hcps:14},
+  {name:"Parent Account 97",total:17,drugA:0,hcps:10},{name:"Parent Account 142",total:17,drugA:0,hcps:13},
+  {name:"Parent Account 107",total:17,drugA:0,hcps:13},{name:"Parent Account 106",total:16,drugA:0,hcps:12},
+  {name:"Parent Account 30",total:16,drugA:0,hcps:12},{name:"Parent Account 120",total:16,drugA:0,hcps:7},
+  {name:"Parent Account 102",total:16,drugA:0,hcps:10},{name:"Parent Account 125",total:15,drugA:0,hcps:6},
+  {name:"Parent Account 101",total:14,drugA:0,hcps:6},{name:"Parent Account 26",total:14,drugA:1,hcps:12}
+];
+
+const extraChild=[
+  {name:"Child Account 258",parent:"Parent Account 160",total:116,drugA:5,hcps:22},
+  {name:"Child Account 323",parent:"Parent Account 84",total:102,drugA:11,hcps:11},
+  {name:"Child Account 228",parent:"Parent Account 116",total:79,drugA:15,hcps:26},
+  {name:"Child Account 236",parent:"Parent Account 31",total:62,drugA:3,hcps:35},
+  {name:"Child Account 13",parent:"Parent Account 7",total:62,drugA:3,hcps:16},
+  {name:"Child Account 369",parent:"Parent Account 173",total:61,drugA:29,hcps:14},
+  {name:"Child Account 71",parent:"Parent Account 48",total:47,drugA:1,hcps:28},
+  {name:"Child Account 68",parent:"Parent Account 45",total:45,drugA:13,hcps:22},
+  {name:"Child Account 206",parent:"Parent Account 108",total:43,drugA:0,hcps:11},
+  {name:"Child Account 2",parent:"Parent Account 2",total:40,drugA:0,hcps:17},
+  {name:"Child Account 43",parent:"Parent Account 28",total:39,drugA:15,hcps:19},
+  {name:"Child Account 220",parent:"Parent Account 115",total:38,drugA:6,hcps:18},
+  {name:"Child Account 304",parent:"Parent Account 150",total:31,drugA:1,hcps:14},
+  {name:"Child Account 16",parent:"Parent Account 9",total:27,drugA:0,hcps:14},
+  {name:"Child Account 386",parent:"Parent Account 61",total:25,drugA:0,hcps:15},
+  {name:"Child Account 347",parent:"Parent Account 166",total:25,drugA:7,hcps:11},
+  {name:"Child Account 301",parent:"Parent Account 148",total:25,drugA:10,hcps:16},
+  {name:"Child Account 348",parent:"Parent Account 167",total:23,drugA:0,hcps:9},
+  {name:"Child Account 258",parent:"Parent Account 127",total:22,drugA:3,hcps:7},
+  {name:"Child Account 333",parent:"Parent Account 16",total:21,drugA:6,hcps:4},
+  {name:"Child Account 148",parent:"Parent Account 88",total:21,drugA:1,hcps:3},
+  {name:"Child Account 34",parent:"Parent Account 24",total:19,drugA:3,hcps:9},
+  {name:"Child Account 45",parent:"Parent Account 28",total:19,drugA:1,hcps:15},
+  {name:"Child Account 104",parent:"Parent Account 4",total:18,drugA:0,hcps:10},
+  {name:"Child Account 132",parent:"Parent Account 76",total:17,drugA:8,hcps:9},
+  {name:"Child Account 182",parent:"Parent Account 102",total:16,drugA:0,hcps:10},
+  {name:"Child Account 248",parent:"Parent Account 120",total:16,drugA:0,hcps:7},
+  {name:"Child Account 47",parent:"Parent Account 14",total:16,drugA:0,hcps:5},
+  {name:"Child Account 178",parent:"Parent Account 101",total:13,drugA:0,hcps:5},
+  {name:"Child Account 253",parent:"Parent Account 125",total:13,drugA:0,hcps:5},
+  {name:"Child Account 120",parent:"Parent Account 71",total:12,drugA:4,hcps:8},
+  {name:"Child Account 153",parent:"Parent Account 64",total:12,drugA:0,hcps:11},
+  {name:"Child Account 117",parent:"Parent Account 41",total:12,drugA:0,hcps:8},
+  {name:"Child Account 270",parent:"Parent Account 135",total:11,drugA:0,hcps:2},
+  {name:"Child Account 49",parent:"Parent Account 29",total:10,drugA:0,hcps:8},
+  {name:"Child Account 51",parent:"Parent Account 31",total:10,drugA:0,hcps:5},
+  {name:"Child Account 70",parent:"Parent Account 47",total:10,drugA:0,hcps:6},
+  {name:"Child Account 93",parent:"Parent Account 59",total:10,drugA:0,hcps:1},
+  {name:"Child Account 177",parent:"Parent Account 100",total:10,drugA:0,hcps:7},
+  {name:"Child Account 259",parent:"Parent Account 4",total:9,drugA:4,hcps:5}
+];
+
+const grandTotal=allData.reduce((s,r)=>s+r.total,0);
+const totalDrugA=allData.reduce((s,r)=>s+r.drugA,0);
+const untreated=grandTotal-totalDrugA;
+
+document.getElementById('metrics').innerHTML=`
+  <div class="metric-card accent-blue"><div class="label">Total patients</div><div class="value">${grandTotal.toLocaleString()}</div><div class="sub">${allData.length} HCPs · 6 territories</div></div>
+  <div class="metric-card accent-orange"><div class="label">Drug A (Kimmtrak)</div><div class="value">${totalDrugA.toLocaleString()}</div><div class="sub">${Math.round(totalDrugA/grandTotal*100)}% of total patient pool</div></div>
+  <div class="metric-card accent-teal"><div class="label">Untreated opportunity</div><div class="value">${untreated.toLocaleString()}</div><div class="sub">${Math.round(untreated/grandTotal*100)}% addressable by new therapy</div></div>
+  <div class="metric-card"><div class="label">Accounts</div><div class="value">${extraParent.length}</div><div class="sub">parent · ${extraChild.length} child accounts</div></div>
+`;
+
+const terrs=Object.keys(terrMap).sort();
+const pieColors=['#185FA5','#1D9E75','#D85A30','#EF9F27','#854F0B','#7F77DD'];
+const terrColors=terrs.map(t=>{const r=terrMap[t].drugA/terrMap[t].total;return r>0.10?'#D85A30':r>0.05?'#EF9F27':'#1D9E75';});
+
+new Chart(document.getElementById('chartTerritory'),{
+  type:'bar',
+  data:{labels:terrs.map(t=>t.replace('Territory ','')),datasets:[
+    {label:'Drug A',data:terrs.map(t=>terrMap[t].drugA),backgroundColor:'#D85A30'},
+    {label:'Untreated',data:terrs.map(t=>terrMap[t].total-terrMap[t].drugA),backgroundColor:'#1D9E75'}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{footer:items=>{const t=terrs[items[0].dataIndex];return[`Total: ${terrMap[t].total}`,`Drug A rate: ${Math.round(terrMap[t].drugA/terrMap[t].total*100)}%`];}}}},
+  scales:{x:{stacked:true,ticks:{color:'#888'},title:{display:true,text:'Territory',color:'#aaa'}},y:{stacked:true,ticks:{color:'#888'},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'Patients',color:'#aaa'}}}}
+});
+
+new Chart(document.getElementById('chartConversionTerritory'),{
+  type:'bar',
+  data:{labels:terrs.map(t=>t.replace('Territory ','')),datasets:[{label:'Drug A %',data:terrs.map(t=>Math.round(terrMap[t].drugA/terrMap[t].total*100)),backgroundColor:terrColors}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Drug A: ${ctx.parsed.y}%`}}},
+  scales:{x:{ticks:{color:'#888'}},y:{ticks:{color:'#888',callback:v=>v+'%'},grid:{color:'rgba(0,0,0,0.05)'},max:25}}}
+});
+
+new Chart(document.getElementById('chartTerritoryPie'),{
+  type:'doughnut',
+  data:{labels:terrs.map(t=>t.replace('Territory ','T')),datasets:[{data:terrs.map(t=>terrMap[t].total),backgroundColor:pieColors,borderWidth:2,borderColor:'#fff'}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'right',labels:{font:{size:12},color:'#5c5b58',padding:12,boxWidth:12}},
+  tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw} pts (${Math.round(ctx.raw/grandTotal*100)}%)`}}}}
+});
+
+let stateChart=null;
+function updateStateChart(){
+  const filter=document.getElementById('stateFilter').value;
+  let entries=Object.entries(stateMap);
+  if(filter==='top15') entries=entries.sort((a,b)=>b[1].total-a[1].total).slice(0,15);
+  else if(filter==='drugA') entries=entries.filter(([,v])=>v.drugA>0).sort((a,b)=>b[1].drugA-a[1].drugA);
+  else if(filter==='opportunity') entries=entries.sort((a,b)=>(b[1].total-b[1].drugA)-(a[1].total-a[1].drugA)).slice(0,15);
+  else entries=entries.sort((a,b)=>b[1].total-a[1].total);
+  const h=Math.max(320,entries.length*42+80);
+  document.getElementById('stateWrap').style.height=h+'px';
+  if(stateChart) stateChart.destroy();
+  stateChart=new Chart(document.getElementById('chartState'),{
+    type:'bar',
+    data:{labels:entries.map(([s])=>s),datasets:[
+      {label:'Total',data:entries.map(([,v])=>v.total),backgroundColor:'#378ADD'},
+      {label:'Drug A',data:entries.map(([,v])=>v.drugA),backgroundColor:'#D85A30'}
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{footer:items=>{const[,v]=entries[items[0].dataIndex];return[`Untreated: ${v.total-v.drugA}`,`Drug A rate: ${Math.round(v.drugA/v.total*100)}%`];}}}},
+    scales:{x:{ticks:{color:'#888'},grid:{color:'rgba(0,0,0,0.05)'}},y:{ticks:{color:'#555',font:{size:12}}}}}
+  });
+}
+updateStateChart();
+
+let hcpChart=null;
+function updateHCPChart(){
+  const filter=document.getElementById('hcpFilter').value;
+  let sorted;
+  if(filter==='total') sorted=[...allData].sort((a,b)=>b.total-a.total).slice(0,20);
+  else if(filter==='drugA') sorted=[...allData].filter(r=>r.drugA>0).sort((a,b)=>b.drugA-a.drugA).slice(0,20);
+  else sorted=[...allData].sort((a,b)=>(b.total-b.drugA)-(a.total-a.drugA)).slice(0,20);
+  if(hcpChart) hcpChart.destroy();
+  hcpChart=new Chart(document.getElementById('chartHCP'),{
+    type:'bar',
+    data:{labels:sorted.map(r=>`${r.name} (${r.territory.replace('Territory ','T')} · ${r.state})`),
+    datasets:[{label:'Drug A',data:sorted.map(r=>r.drugA),backgroundColor:'#D85A30'},{label:'Untreated',data:sorted.map(r=>r.total-r.drugA),backgroundColor:'#1D9E75'}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{footer:items=>{const r=sorted[items[0].dataIndex];return[`Total: ${r.total}`,`Drug A: ${r.drugA}`,`Untreated: ${r.total-r.drugA}`];}}}},
+    scales:{x:{stacked:true,ticks:{color:'#888'},grid:{color:'rgba(0,0,0,0.05)'}},y:{stacked:true,ticks:{color:'#555',font:{size:11}}}}}
+  });
+}
+updateHCPChart();
+
+let parentChart=null;
+function updateParentChart(){
+  const filter=document.getElementById('parentFilter').value;
+  const count=parseInt(document.getElementById('parentCount').value);
+  let sorted=[...extraParent];
+  if(filter==='total') sorted.sort((a,b)=>b.total-a.total);
+  else if(filter==='drugA') sorted.sort((a,b)=>b.drugA-a.drugA);
+  else if(filter==='untreated') sorted.sort((a,b)=>(b.total-b.drugA)-(a.total-a.drugA));
+  else sorted.sort((a,b)=>b.hcps-a.hcps);
+  sorted=sorted.slice(0,count);
+  const h=Math.max(400,sorted.length*28+80);
+  document.getElementById('parentWrap').style.height=h+'px';
+  if(parentChart) parentChart.destroy();
+  parentChart=new Chart(document.getElementById('chartParent'),{
+    type:'bar',
+    data:{labels:sorted.map(r=>r.name),
+    datasets:[
+      {label:'Drug A',data:sorted.map(r=>r.drugA),backgroundColor:'#534AB7'},
+      {label:'Untreated',data:sorted.map(r=>r.total-r.drugA),backgroundColor:'#1D9E75'}
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{footer:items=>{const r=sorted[items[0].dataIndex];return[`Total: ${r.total}`,`Drug A: ${r.drugA}`,`Untreated: ${r.total-r.drugA}`,`HCPs: ${r.hcps}`,`Drug A rate: ${Math.round(r.drugA/r.total*100)}%`];}}}},
+    scales:{x:{stacked:true,ticks:{color:'#888'},grid:{color:'rgba(0,0,0,0.05)'}},y:{stacked:true,ticks:{color:'#555',font:{size:11}}}}}
+  });
+
+  const byDrugARate=[...extraParent].filter(r=>r.total>5).sort((a,b)=>(b.drugA/b.total)-(a.drugA/a.total)).slice(0,6);
+  document.getElementById('parentDrugAInsight').innerHTML=byDrugARate.map(r=>`<div class="insight-row"><span class="key">${r.name}</span><span class="pill pill-orange">${Math.round(r.drugA/r.total*100)}% Drug A</span></div>`).join('');
+  const byUntreated=[...extraParent].sort((a,b)=>(b.total-b.drugA)-(a.total-a.drugA)).slice(0,6);
+  document.getElementById('parentUntreatedInsight').innerHTML=byUntreated.map(r=>`<div class="insight-row"><span class="key">${r.name}</span><span class="pill pill-teal">${r.total-r.drugA} pts</span></div>`).join('');
+}
+updateParentChart();
+
+let childChart=null;
+function updateChildChart(){
+  const filter=document.getElementById('childFilter').value;
+  const count=parseInt(document.getElementById('childCount').value);
+  let sorted=[...extraChild];
+  if(filter==='total') sorted.sort((a,b)=>b.total-a.total);
+  else if(filter==='drugA') sorted.sort((a,b)=>b.drugA-a.drugA);
+  else if(filter==='untreated') sorted.sort((a,b)=>(b.total-b.drugA)-(a.total-a.drugA));
+  else sorted.sort((a,b)=>b.hcps-a.hcps);
+  sorted=sorted.slice(0,count);
+  const h=Math.max(400,sorted.length*28+80);
+  document.getElementById('childWrap').style.height=h+'px';
+  if(childChart) childChart.destroy();
+  childChart=new Chart(document.getElementById('chartChild'),{
+    type:'bar',
+    data:{labels:sorted.map(r=>`${r.name} → ${r.parent}`),
+    datasets:[
+      {label:'Drug A',data:sorted.map(r=>r.drugA),backgroundColor:'#0F6E56'},
+      {label:'Untreated',data:sorted.map(r=>r.total-r.drugA),backgroundColor:'#1D9E75'}
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{footer:items=>{const r=sorted[items[0].dataIndex];return[`Total: ${r.total}`,`Drug A: ${r.drugA}`,`Untreated: ${r.total-r.drugA}`,`HCPs: ${r.hcps}`,`Drug A rate: ${Math.round(r.drugA/r.total*100)}%`];}}}},
+    scales:{x:{stacked:true,ticks:{color:'#888'},grid:{color:'rgba(0,0,0,0.05)'}},y:{stacked:true,ticks:{color:'#555',font:{size:10}}}}}
+  });
+
+  const byDrugARate=[...extraChild].filter(r=>r.total>5).sort((a,b)=>(b.drugA/b.total)-(a.drugA/a.total)).slice(0,6);
+  document.getElementById('childDrugAInsight').innerHTML=byDrugARate.map(r=>`<div class="insight-row"><span class="key">${r.name}</span><span class="pill pill-purple">${Math.round(r.drugA/r.total*100)}% · ${r.drugA} pts</span></div>`).join('');
+  const byUntreated=[...extraChild].sort((a,b)=>(b.total-b.drugA)-(a.total-a.drugA)).slice(0,6);
+  document.getElementById('childUntreatedInsight').innerHTML=byUntreated.map(r=>`<div class="insight-row"><span class="key">${r.name}</span><span class="pill pill-teal">${r.total-r.drugA} pts</span></div>`).join('');
+}
+updateChildChart();
+
+const topUntreated=Object.entries(terrMap).sort((a,b)=>(b[1].total-b[1].drugA)-(a[1].total-a[1].drugA));
+const topDrugA=Object.entries(terrMap).sort((a,b)=>b[1].drugA-a[1].drugA);
+const topStates=Object.entries(stateMap).sort((a,b)=>b[1].total-a[1].total).slice(0,5);
+const convRanked=Object.entries(terrMap).sort((a,b)=>(b[1].drugA/b[1].total)-(a[1].drugA/a[1].total));
+
+document.getElementById('insightGrid').innerHTML=`
+  <div class="insight-card"><div class="insight-title">Untreated opportunity by territory</div>${topUntreated.map(([t,v])=>`<div class="insight-row"><span class="key">${t}</span><span class="val">${(v.total-v.drugA).toLocaleString()} pts</span></div>`).join('')}</div>
+  <div class="insight-card"><div class="insight-title">Drug A penetration rate</div>${convRanked.map(([t,v])=>`<div class="insight-row"><span class="key">${t}</span><span class="pill ${v.drugA/v.total>0.10?'pill-orange':v.drugA/v.total>0.05?'pill-amber':'pill-teal'}">${Math.round(v.drugA/v.total*100)}%</span></div>`).join('')}</div>
+  <div class="insight-card"><div class="insight-title">Top 5 states · total patients</div>${topStates.map(([s,v])=>`<div class="insight-row"><span class="key">${s}</span><span>${v.total} pts · <span class="pill pill-blue">${v.drugA} Drug A</span></span></div>`).join('')}</div>
+  <div class="insight-card"><div class="insight-title">Drug A exposure by territory</div>${topDrugA.map(([t,v])=>`<div class="insight-row"><span class="key">${t}</span><span class="val">${v.drugA} pts</span></div>`).join('')}</div>
+`;
+
+new Chart(document.getElementById('chartConversion'),{
+  type:'bar',
+  data:{labels:terrs.map(t=>t.replace('Territory ','')),datasets:[{label:'Drug A %',data:terrs.map(t=>Math.round(terrMap[t].drugA/terrMap[t].total*100)),backgroundColor:terrColors}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Drug A rate: ${ctx.parsed.y}%`}}},
+  scales:{x:{ticks:{color:'#888'}},y:{ticks:{color:'#888',callback:v=>v+'%'},grid:{color:'rgba(0,0,0,0.05)'},max:25,title:{display:true,text:'% of patients on Drug A',color:'#aaa'}}}}
+});
+
+function showTab(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelector(`[onclick="showTab('${id}')"]`).classList.add('active');
+  document.getElementById('view-'+id).classList.add('active');
+}
+</script>
+</body>
+</html>
